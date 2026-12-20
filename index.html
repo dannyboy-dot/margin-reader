@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Margin">
+<meta name="theme-color" content="#f6f3ec">
+<title>Margin</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bm" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bm-fill" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6.5h12M8 12h12M8 17.5h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4" cy="6.5" r="1.3" fill="currentColor"/><circle cx="4" cy="12" r="1.3" fill="currentColor"/><circle cx="4" cy="17.5" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-aa" viewBox="0 0 24 24"><path d="M2.5 18.5L7.5 6h1l5 12.5M4.4 14h7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 12.6a3 3 0 0 1 5.7 1.2v4.7M20.7 15.5c-3.4 0-5.6.7-5.6 2 0 1 1 1.6 2.2 1.6 1.9 0 3.4-1.4 3.4-3.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-notes" viewBox="0 0 24 24"><path d="M14.5 4.5l5 5L10 19H5v-5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12.5 6.5l5 5" stroke="currentColor" stroke-width="1.9"/><path d="M4 21.5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7l4-3.5L16 7M6 11H5v9.5h14V11h-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6.5 6.5l1 14h9l1-14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<!-- LIBRARY -->
+<section id="library" class="view">
+  <header class="topbar">
+    <h1 class="brand">Margin</h1>
+    <div class="actions">
+      <button class="icon-btn" id="openNotebook" aria-label="All highlights"><svg><use href="#i-notes"/></svg></button>
+      <button class="icon-btn" id="libSettings" aria-label="Appearance"><svg><use href="#i-moon"/></svg></button>
+    </div>
+  </header>
+  <main class="scroll lib-scroll">
+    <div id="libStats" class="lib-stats"></div>
+    <div id="emptyLib" class="empty" hidden>
+      <div class="empty-art" aria-hidden="true"><span></span><span></span><span></span></div>
+      <h2>Your shelf is empty</h2>
+      <p>Add a PDF or EPUB from Files, iCloud Drive or Downloads. Books are kept on this device and work offline.</p>
+    </div>
+    <div id="books" class="books"></div>
+  </main>
+  <label class="add-btn">
+    <input type="file" id="fileInput" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple hidden>
+    <svg><use href="#i-plus"/></svg><span>Add book</span>
+  </label>
+</section>
+
+<!-- READER -->
+<section id="reader" class="view" hidden>
+  <div id="stage">
+    <div id="pdfPages"></div>
+    <div id="epubView"></div>
+  </div>
+  <div id="bmRibbon" class="bm-ribbon" aria-hidden="true"></div>
+  <header class="topbar reader-top" id="rTop">
+    <button class="icon-btn" id="rBack" aria-label="Library"><svg><use href="#i-back"/></svg></button>
+    <div class="r-title" id="rTitle"></div>
+    <button class="icon-btn" id="rBookmark" aria-label="Bookmark this page"><svg><use href="#i-bm"/></svg></button>
+    <button class="icon-btn" id="rContents" aria-label="Contents, bookmarks and highlights"><svg><use href="#i-list"/></svg></button>
+    <button class="icon-btn" id="rSettings" aria-label="Appearance"><svg><use href="#i-aa"/></svg></button>
+  </header>
+  <footer class="bottombar" id="rBottom">
+    <button class="icon-btn" id="rPrev" aria-label="Previous"><svg><use href="#i-back"/></svg></button>
+    <div class="progress">
+      <input type="range" id="rSlider" min="0" max="1000" value="0" aria-label="Position in book">
+      <div class="r-label"><span id="rLabelL"></span><span id="rLabelR"></span></div>
+    </div>
+    <button class="icon-btn" id="rNext" aria-label="Next"><svg><use href="#i-next"/></svg></button>
+  </footer>
+  <div id="selBar" class="selbar" hidden>
+    <span class="selbar-label">Highlight</span>
+    <button class="swatch" data-color="yellow" aria-label="Yellow"></button>
+    <button class="swatch" data-color="green" aria-label="Green"></button>
+    <button class="swatch" data-color="blue" aria-label="Blue"></button>
+    <button class="swatch" data-color="pink" aria-label="Pink"></button>
+    <button class="selbar-note" data-color="yellow" data-note="1">+ Note</button>
+  </div>
+</section>
+
+<!-- NOTEBOOK -->
+<section id="notebook" class="view" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="nbBack" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+    <h1 class="brand small">Highlights</h1>
+    <button class="icon-btn" id="nbExport" aria-label="Export highlights"><svg><use href="#i-share"/></svg></button>
+  </header>
+  <div class="nb-tools">
+    <input type="search" id="nbSearch" placeholder="Search highlights and notes" autocomplete="off">
+    <div class="chips" id="nbChips">
+      <button class="chip on" data-color="">All</button>
+      <button class="chip" data-color="yellow"><i class="dot yellow"></i></button>
+      <button class="chip" data-color="green"><i class="dot green"></i></button>
+      <button class="chip" data-color="blue"><i class="dot blue"></i></button>
+      <button class="chip" data-color="pink"><i class="dot pink"></i></button>
+      <button class="chip" data-color="note">With notes</button>
+    </div>
+  </div>
+  <main class="scroll nb-scroll" id="nbList"></main>
+</section>
+
+<!-- SHEETS -->
+<div id="backdrop" class="backdrop"></div>
+
+<div class="sheet" id="settingsSheet" role="dialog" aria-label="Appearance">
+  <div class="grab"></div>
+  <h3>Appearance</h3>
+  <div class="seg" id="themeSeg">
+    <button data-theme="auto"><i class="sw sw-auto"></i>Auto</button>
+    <button data-theme="light"><i class="sw sw-light"></i>Light</button>
+    <button data-theme="sepia"><i class="sw sw-sepia"></i>Sepia</button>
+    <button data-theme="dark"><i class="sw sw-dark"></i>Dark</button>
+  </div>
+  <label class="row-line" id="invertRow">
+    <span>Dark PDF pages in dark mode</span>
+    <input type="checkbox" id="invertPdf" class="switch">
+  </label>
+  <div class="row-line" id="fontRow">
+    <span>Text size</span>
+    <div class="stepper"><button data-step="-1">A−</button><output id="fontVal"></output><button data-step="1">A+</button></div>
+  </div>
+  <div class="row-line" id="zoomRow">
+    <span>Page zoom</span>
+    <div class="stepper"><button data-step="-1">−</button><output id="zoomVal"></output><button data-step="1">+</button></div>
+  </div>
+</div>
+
+<div class="sheet tall" id="contentsSheet" role="dialog" aria-label="Contents">
+  <div class="grab"></div>
+  <div class="tabs" id="cTabs">
+    <button data-tab="toc" class="on">Contents</button>
+    <button data-tab="bm">Bookmarks</button>
+    <button data-tab="hl">Highlights</button>
+  </div>
+  <div class="sheet-scroll" id="cList"></div>
+</div>
+
+<div class="sheet" id="hlSheet" role="dialog" aria-label="Highlight">
+  <div class="grab"></div>
+  <div class="hl-meta" id="hlMeta"></div>
+  <blockquote id="hlText"></blockquote>
+  <div class="hl-colors" id="hlColors">
+    <button class="swatch" data-color="yellow" aria-label="Yellow"></button>
+    <button class="swatch" data-color="green" aria-label="Green"></button>
+    <button class="swatch" data-color="blue" aria-label="Blue"></button>
+    <button class="swatch" data-color="pink" aria-label="Pink"></button>
+  </div>
+  <textarea id="hlNote" rows="3" placeholder="Add a note…"></textarea>
+  <div class="hl-actions">
+    <button id="hlGo" class="btn primary">Go to passage</button>
+    <button id="hlShare" class="btn"><svg><use href="#i-share"/></svg>Share</button>
+    <button id="hlDel" class="btn danger"><svg><use href="#i-trash"/></svg>Delete</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="busy" class="busy" hidden><div class="spinner"></div><span id="busyText">Opening…</span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
