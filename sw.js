@@ -1,5 +1,5 @@
-const CACHE = 'margin-v2';
-const SHELL = ['./', 'index.html', 'app.css?v=2', 'app.js?v=2', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'margin-v3';
+const SHELL = ['./', 'index.html', 'app.css?v=3', 'zip.js?v=3', 'app.js?v=3', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-512.png'];
 const CDN = [
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',

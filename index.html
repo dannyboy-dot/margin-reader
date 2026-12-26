@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
 
@@ -38,6 +38,7 @@
   <header class="topbar">
     <h1 class="brand">Margin</h1>
     <div class="actions">
+      <button class="icon-btn" id="libTransfer" aria-label="Send library to another device"><svg><use href="#i-share"/></svg></button>
       <button class="icon-btn" id="openNotebook" aria-label="All highlights"><svg><use href="#i-notes"/></svg></button>
       <button class="icon-btn" id="libSettings" aria-label="Appearance"><svg><use href="#i-moon"/></svg></button>
     </div>
@@ -52,7 +53,7 @@
     <div id="books" class="books"></div>
   </main>
   <label class="add-btn">
-    <input type="file" id="fileInput" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple hidden>
+    <input type="file" id="fileInput" accept=".pdf,.epub,.zip,application/pdf,application/epub+zip,application/zip" multiple hidden>
     <svg><use href="#i-plus"/></svg><span>Add book</span>
   </label>
 </section>
@@ -150,6 +151,19 @@
   <div class="sheet-scroll" id="cList"></div>
 </div>
 
+<div class="sheet" id="transferSheet" role="dialog" aria-label="Send to another device">
+  <div class="grab"></div>
+  <h3>Send to another device</h3>
+  <p class="tr-what" id="trWhat"></p>
+  <p class="tr-text">Highlights, notes, bookmarks and your place go along too.</p>
+  <label class="row-line">
+    <span><span id="trFilesLabel"></span><small id="trSize"></small></span>
+    <input type="checkbox" id="trFiles" class="switch" checked>
+  </label>
+  <button class="btn primary tr-send" id="trSend" disabled>Preparing…</button>
+  <p class="tr-text">Send it with AirDrop or save it to iCloud Drive. On the other device, open Margin, tap <b>Add book</b> and choose the file. Don’t unzip it.</p>
+</div>
+
 <div class="sheet" id="hlSheet" role="dialog" aria-label="Highlight">
   <div class="grab"></div>
   <div class="hl-meta" id="hlMeta"></div>
@@ -174,6 +188,7 @@
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="zip.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

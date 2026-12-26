@@ -80,9 +80,9 @@ darkMQ.addEventListener?.('change', applyTheme);
 
 /* ---------------- ui helpers ---------------- */
 let toastT;
-function toast(msg) {
+function toast(msg, ms = 2000) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2000);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
 }
 function busy(on, text = 'Opening…') { $('#busy').hidden = !on; $('#busyText').textContent = text; }
 let openSheetEl = null;
@@ -93,6 +93,7 @@ function openSheet(id) {
 }
 function closeSheet(instant) {
   if (!openSheetEl) return;
+  if (openSheetEl.id === 'transferSheet') cancelTransfer();
   openSheetEl.classList.remove('open'); openSheetEl = null;
   if (!instant) $('#backdrop').classList.remove('on');
   document.activeElement?.blur?.();
@@ -144,6 +145,7 @@ async function renderLibrary() {
       cover,
       el('div', { class: 'card-title' }, b.title),
       el('div', { class: 'card-meta' }, el('span', {}, pct),
+        el('button', { class: 'card-more push', 'aria-label': `Send ${b.title} to another device`, onclick: e => { e.stopPropagation(); openTransfer([b]); } }, icon('i-share')),
         el('button', { class: 'card-more', 'aria-label': 'Remove book', onclick: e => { e.stopPropagation(); deleteBook(b); } }, icon('i-trash'))));
     grid.append(card);
   });
@@ -161,13 +163,27 @@ async function deleteBook(b) {
 $('#fileInput').addEventListener('change', async e => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length) return;
-  let ok = 0;
+  const sum = { books: 0, marks: 0, matched: 0, missing: [] };
+  let failed = '';
   for (const [i, f] of files.entries()) {
     busy(true, files.length > 1 ? `Adding ${i + 1} of ${files.length}…` : 'Adding book…');
-    try { if (await importFile(f)) ok++; } catch (err) { console.error(err); toast(`Couldn't read ${f.name}`); }
+    try {
+      if (/\.zip$/i.test(f.name)) await importTransfer(f, sum);
+      else if (await importFile(f)) sum.books++;
+    } catch (err) {
+      console.error(err);
+      failed = err?.name === 'QuotaExceededError' ? 'Not enough storage space on this device'
+        : err?.notMargin ? 'That zip isn’t a complete Margin file' : `Couldn’t read ${f.name}`;
+    }
   }
   busy(false); renderLibrary();
-  if (ok) toast(ok > 1 ? `Added ${ok} books` : 'Book added');
+  const said = [];
+  if (sum.books) said.push(sum.books > 1 ? `Added ${sum.books} books` : 'Book added');
+  if (sum.marks) said.push(`${sum.marks} highlight${sum.marks > 1 ? 's or bookmarks' : ' or bookmark'} added or updated`);
+  if (sum.missing.length) said.push(`Add “${sum.missing[0]}”${sum.missing.length > 1 ? ` and ${sum.missing.length - 1} more` : ''} here first, then try again`);
+  if (failed) said.push(failed);
+  if (!said.length && sum.matched) said.push('Already up to date');
+  if (said.length) toast(said.join(' · '), said.length > 1 || failed || sum.missing.length ? 5000 : 2000);
 });
 
 async function importFile(file) {
@@ -199,6 +215,129 @@ async function importFile(file) {
   await db.put('books', { id, type: isPdf ? 'pdf' : 'epub', title, author, cover, pages, size: file.size, added: Date.now(), progress: 0 });
   return true;
 }
+/* ---------------- transfer between devices ---------------- */
+// A transfer file is a zip: margin.json (book details, highlights, bookmarks, position) plus the original books.
+// Books are matched by content hash, so the same file added separately on two devices still lines up.
+async function sha256(buf) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function bookHash(b, buf) {
+  if (!b.hash) { b.hash = await sha256(buf || (await db.get('files', b.id)).data); await db.put('books', b); }
+  return b.hash;
+}
+const fmtSize = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB';
+const T = { books: [], gen: 0, file: null };
+function cancelTransfer() { T.gen++; T.file = null; T.books = []; }
+
+function openTransfer(books) {
+  if (!books.length) { toast('Add a book first'); return; }
+  openSheet('transferSheet');
+  T.books = books;
+  $('#trWhat').textContent = books.length === 1 ? books[0].title : `Whole library · ${books.length} books`;
+  $('#trFilesLabel').textContent = books.length === 1 ? 'Include the book' : 'Include the books';
+  $('#trSize').textContent = `${fmtSize(books.reduce((n, b) => n + (b.size || 0), 0))}. Turn off if the other device already has ${books.length === 1 ? 'it' : 'them'}.`;
+  $('#trFiles').checked = true;
+  prepareTransfer();
+}
+// Built before the button is tapped: iOS only opens the share sheet directly from a tap, not after a wait.
+async function prepareTransfer() {
+  const gen = ++T.gen, btn = $('#trSend'), books = T.books, withFiles = $('#trFiles').checked;
+  T.file = null; btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    const zip = Zip.writer(), out = [];
+    for (const [i, listed] of books.entries()) {
+      if (books.length > 1) btn.textContent = `Preparing ${i + 1} of ${books.length}…`;
+      const b = await db.get('books', listed.id); if (!b) continue;
+      const data = withFiles || !b.hash ? (await db.get('files', b.id)).data : null;
+      const hash = await bookHash(b, data);
+      if (gen !== T.gen) return;
+      const { id, ...meta } = b, entry = { ...meta, hash, marks: await db.byBook(b.id) };
+      if (withFiles) {
+        entry.file = `books/${i + 1} ${b.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').slice(0, 80).trim()}.${b.type}`;
+        zip.add(entry.file, data);
+      }
+      out.push(entry);
+    }
+    zip.add('margin.json', new TextEncoder().encode(JSON.stringify({ app: 'margin', version: 1, books: out })));
+    if (gen !== T.gen) return;
+    const base = books.length === 1 ? books[0].title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').slice(0, 60).trim() : 'Library';
+    T.file = new File([zip.finish()], `Margin - ${base}.zip`, { type: 'application/zip' });
+    btn.disabled = false; btn.textContent = `Send file (${fmtSize(T.file.size)})`;
+  } catch (err) {
+    console.error(err);
+    if (gen === T.gen) { btn.textContent = 'Couldn’t prepare the file'; toast(books.length > 1 ? 'Try sending one book at a time' : 'Couldn’t prepare this book', 4000); }
+  }
+}
+$('#trFiles').addEventListener('change', prepareTransfer);
+$('#libTransfer').addEventListener('click', async () => openTransfer(await db.all('books')));
+$('#trSend').addEventListener('click', async () => {
+  const file = T.file; if (!file) return;
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); closeSheet(); return; }
+    catch (e) { if (e.name === 'AbortError') return; console.warn(e); }
+  }
+  const url = URL.createObjectURL(file);
+  const a = el('a', { href: url, download: file.name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  closeSheet(); toast('Saved to Downloads');
+});
+
+// Transfer files come from outside the app, so keep only known fields with the expected types.
+function cleanMark(m) {
+  const num = v => Number.isFinite(v) ? v : undefined, str = (v, n = 1000) => typeof v === 'string' ? v.slice(0, n) : '';
+  if (!m || typeof m.id !== 'string' || !['hl', 'bm'].includes(m.kind) || !m.loc) return null;
+  const loc = typeof m.loc.cfi === 'string' ? { cfi: m.loc.cfi } : num(m.loc.page) ? { page: m.loc.page } : null;
+  if (!loc) return null;
+  const out = { id: m.id, kind: m.kind, loc, label: str(m.label), created: num(m.created) || Date.now(), updated: num(m.updated), order: num(m.order), pct: num(m.pct) };
+  if (m.kind === 'bm') return { ...out, excerpt: str(m.excerpt) };
+  if (loc.page) loc.rects = (Array.isArray(m.loc.rects) ? m.loc.rects : []).filter(r => r && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(r[k]))).map(({ x, y, w, h }) => ({ x, y, w, h }));
+  return { ...out, color: COLORS.includes(m.color) ? m.color : 'yellow', text: str(m.text, 1e6), note: str(m.note, 1e6) };
+}
+const markTime = m => m.updated || m.created || 0;
+
+async function importTransfer(file, sum) {
+  let zip, info;
+  try {
+    zip = await Zip.open(file);
+    info = JSON.parse(new TextDecoder().decode(await zip.read('margin.json')));
+    if (info.app !== 'margin' || !Array.isArray(info.books)) throw new Error('Not a Margin file');
+  } catch (err) { err.notMargin = true; throw err; }
+  for (const [i, inc] of info.books.entries()) {
+    if (info.books.length > 1) busy(true, `Adding ${i + 1} of ${info.books.length}…`);
+    if (!['pdf', 'epub'].includes(inc.type) || typeof inc.hash !== 'string') continue;
+    const title = String(inc.title || 'Untitled').slice(0, 500);
+    let book = null;
+    for (const b of await db.all('books')) {
+      if (b.type === inc.type && b.size === inc.size && await bookHash(b) === inc.hash) { book = b; break; }
+    }
+    const pos = typeof inc.pos?.cfi === 'string' ? { cfi: inc.pos.cfi } : Number.isFinite(inc.pos?.page) ? { page: inc.pos.page, off: +inc.pos.off || 0 } : undefined;
+    const progress = Math.min(1, Math.max(0, +inc.progress || 0)), lastOpened = +inc.lastOpened || 0;
+    if (book) {
+      sum.matched++;
+      if (pos && lastOpened > (book.lastOpened || 0)) { Object.assign(book, { pos, progress, lastOpened }); await db.put('books', book); }
+    } else {
+      if (!inc.file || !zip.has(inc.file)) { sum.missing.push(title); continue; }
+      const data = await zip.read(inc.file);
+      if (await sha256(data) !== inc.hash) throw new Error('Book does not match its fingerprint');
+      book = {
+        id: uid(), type: inc.type, title, author: String(inc.author || ''), hash: inc.hash, size: data.byteLength, pages: +inc.pages || 0,
+        cover: /^data:image\/(jpeg|png);base64,/.test(inc.cover) ? inc.cover : null, added: Date.now(), pos, progress,
+        lastOpened: lastOpened || undefined, locations: typeof inc.locations === 'string' ? inc.locations : undefined,
+      };
+      await db.put('files', { id: book.id, data }); await db.put('books', book); sum.books++;
+    }
+    // Merge: new marks are added, and when both devices have one the most recent edit wins.
+    const all = await db.all('marks'), here = all.filter(m => m.bookId === book.id);
+    for (const raw of Array.isArray(inc.marks) ? inc.marks : []) {
+      const m = cleanMark(raw); if (!m) continue;
+      const mine = here.find(x => x.id === m.id);
+      if (mine ? markTime(mine) >= markTime(m) : m.kind === 'bm' && here.some(x => isBm(x) && JSON.stringify(x.loc) === JSON.stringify(m.loc))) continue;
+      if (!mine && all.some(x => x.id === m.id)) m.id = uid();
+      await db.put('marks', { ...m, bookId: book.id }); sum.marks++;
+    }
+  }
+}
+
 async function pdfCover(pdf) {
   const page = await pdf.getPage(1);
   const v1 = page.getViewport({ scale: 1 }); const vp = page.getViewport({ scale: 300 / v1.width });
@@ -375,6 +514,7 @@ async function openHlEditor(id, opts = {}) {
   if (opts.focus) setTimeout(() => $('#hlNote').focus(), 320);
 }
 async function saveMark(h) {
+  h.updated = Date.now();
   await db.put('marks', h);
   const i = R.marks.findIndex(m => m.id === h.id); if (i >= 0) R.marks[i] = h;
 }
