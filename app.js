@@ -59,7 +59,10 @@ const db = {
 navigator.storage?.persist?.();
 
 /* ---------------- settings & theme ---------------- */
-const settings = Object.assign({ theme: 'auto', invertPdf: true, fontScale: 100, pdfZoom: 1 },
+// Default Lite mode on for devices stuck on iPadOS/iOS 15 or earlier. Container queries arrived in Safari 16;
+// the user agent can't be used because Home Screen apps leave the Safari version out of it.
+const olderDevice = !window.CSS?.supports?.('container-type', 'inline-size');
+const settings = Object.assign({ theme: 'auto', invertPdf: true, fontScale: 100, pdfZoom: 1, lite: olderDevice },
   JSON.parse(localStorage.getItem('margin.settings') || '{}'));
 const saveSettings = () => localStorage.setItem('margin.settings', JSON.stringify(settings));
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
@@ -68,6 +71,7 @@ function applyTheme() {
   const t = resolvedTheme(), root = document.documentElement;
   root.dataset.theme = t;
   root.classList.toggle('invert-pdf', settings.invertPdf);
+  root.classList.toggle('lite', settings.lite);
   $('meta[name=theme-color]').content = { light: '#f4f0e6', sepia: '#efe3c8', dark: '#0f0f10' }[t];
   if (R.rendition) R.rendition.themes.select(t);
   if (R.rendition) refreshEpubHighlights();
@@ -485,11 +489,13 @@ function openSettings() {
 function syncSettingsUI() {
   $$('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.theme === settings.theme));
   $('#invertPdf').checked = settings.invertPdf;
+  $('#liteMode').checked = settings.lite;
   $('#fontVal').textContent = settings.fontScale + '%';
   $('#zoomVal').textContent = Math.round(settings.pdfZoom * 100) + '%';
 }
 $$('#themeSeg button').forEach(b => b.addEventListener('click', () => { settings.theme = b.dataset.theme; saveSettings(); applyTheme(); syncSettingsUI(); }));
 $('#invertPdf').addEventListener('change', e => { settings.invertPdf = e.target.checked; saveSettings(); applyTheme(); });
+$('#liteMode').addEventListener('change', e => { settings.lite = e.target.checked; saveSettings(); applyTheme(); pdfRelayout(); });
 $$('#fontRow button').forEach(b => b.addEventListener('click', () => {
   settings.fontScale = Math.min(200, Math.max(70, settings.fontScale + 10 * b.dataset.step)); saveSettings(); syncSettingsUI();
   R.rendition?.themes.fontSize(settings.fontScale + '%');
@@ -504,7 +510,7 @@ $$('#zoomRow button').forEach(b => b.addEventListener('click', () => {
 async function openPdf(buf, target) {
   R.type = 'pdf'; stage.className = 'pdf';
   if (!window.pdfjsLib) throw new Error('pdf.js missing');
-  const pdf = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   R.pdf = pdf; R.pageCount = pdf.numPages; R.curPage = 0;
   const p1 = await pdf.getPage(1); R.baseVp = p1.getViewport({ scale: 1 });
   slider.min = 1; slider.max = R.pageCount; slider.step = 1;
@@ -533,7 +539,7 @@ function buildPdfPages() {
   for (let i = 1; i <= R.pageCount; i++) drawHighlights(i);
   R.io = new IntersectionObserver(entries => {
     for (const e of entries) e.isIntersecting ? renderPage(e.target) : unrenderPage(e.target);
-  }, { root: stage, rootMargin: '120% 0px' });
+  }, { root: stage, rootMargin: settings.lite ? '40% 0px' : '120% 0px' });
   R.pageEls.forEach(d => R.io.observe(d));
 }
 function pdfRelayout() {
@@ -558,8 +564,8 @@ async function renderPage(d) {
       d.style.height = vp.height + 'px';
       if (d.offsetTop + oldH < stage.scrollTop + 1) stage.scrollTop += vp.height - oldH;
     }
-    let ratio = Math.min(window.devicePixelRatio || 1, 2.5);
-    const maxPx = 10e6; if (vp.width * vp.height * ratio * ratio > maxPx) ratio = Math.sqrt(maxPx / (vp.width * vp.height));
+    let ratio = Math.min(window.devicePixelRatio || 1, settings.lite ? 1.5 : 2.5);
+    const maxPx = settings.lite ? 3e6 : 10e6; if (vp.width * vp.height * ratio * ratio > maxPx) ratio = Math.sqrt(maxPx / (vp.width * vp.height));
     const c = document.createElement('canvas');
     c.width = Math.floor(vp.width * ratio); c.height = Math.floor(vp.height * ratio);
     c.style.width = vp.width + 'px'; c.style.height = vp.height + 'px';
@@ -608,7 +614,7 @@ function pdfPos() {
 function pdfScrollTo(page, off = 0, instant) {
   const d = R.pageEls?.[Math.max(1, Math.min(R.pageCount, page)) - 1]; if (!d) return;
   const top = d.offsetTop + off * d.offsetHeight - stage.clientHeight * .25 + (off === 0 ? stage.clientHeight * .25 - (parseFloat(getComputedStyle($('#pdfPages')).paddingTop) || 0) : 0);
-  stage.scrollTo({ top: Math.max(0, top), behavior: instant ? 'instant' : 'smooth' });
+  stage.scrollTo({ top: Math.max(0, top), behavior: instant || settings.lite ? 'instant' : 'smooth' });
 }
 function pdfStep(dir) {
   const { page } = pdfPos();
@@ -732,7 +738,7 @@ async function openEpub(buf, target) {
   R.locReady = false;
   slider.min = 0; slider.max = 1000; slider.step = 1; slider.disabled = true;
   $('#rLabelL').textContent = ''; $('#rLabelR').textContent = '';
-  const book = ePub(buf.slice(0)); R.epub = book;
+  const book = ePub(buf); R.epub = book;
   const rendition = book.renderTo($('#epubView'), {
     width: '100%', height: '100%', flow: 'paginated', spread: 'none', allowScriptedContent: false,
   });

@@ -227,3 +227,11 @@ input[type=search]{width:100%;font:inherit;font-size:16px;padding:10px 14px;bord
 @keyframes spin{to{transform:rotate(360deg)}}
 
 @media (min-width:700px){ .books{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))} }
+
+.row-line small{display:block;margin-top:3px;font-size:12.5px;line-height:1.35;color:var(--muted)}
+
+/* Lite mode: no blur, blending, large shadows or motion, for older GPUs */
+:root.lite{--bar:var(--bg);--shadow:0 0 0 1px var(--line);--page-shadow:0 0 0 1px var(--line);--hl-blend:normal}
+.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transition:none!important}
+.lite .cover{box-shadow:0 0 0 1px var(--line)}
+.lite .selbar{animation:none}

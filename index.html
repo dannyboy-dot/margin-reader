@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 
@@ -126,6 +126,10 @@
     <span>Dark PDF pages in dark mode</span>
     <input type="checkbox" id="invertPdf" class="switch">
   </label>
+  <label class="row-line" id="liteRow">
+    <span>Lite mode<small>Faster and lighter on battery for older iPads. PDFs look slightly softer.</small></span>
+    <input type="checkbox" id="liteMode" class="switch">
+  </label>
   <div class="row-line" id="fontRow">
     <span>Text size</span>
     <div class="stepper"><button data-step="-1">A−</button><output id="fontVal"></output><button data-step="1">A+</button></div>
@@ -170,6 +174,6 @@
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
